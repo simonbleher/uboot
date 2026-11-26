@@ -22,6 +22,8 @@ tools/plot_telemetry.py   Graphen aus der Telemetrie-DB (DuckDB + matplotlib)
 tools/gen_demo_db.py      realistische Test-DB erzeugen
 tools/joystick_drift.py   Gamepad-Drift messen, Deadzones vorschlagen
 hardware/power/           KiCad-Schaltplan Power-Board (PCB noch leer)
+streamdeck/               Stream-Deck-Plugin (Node/SDK v2, alles per SSH, nicht über 8765);
+                          npm run build / pack, siehe streamdeck/README.md
 ```
 
 ## Protokoll Laptop ↔ Pi

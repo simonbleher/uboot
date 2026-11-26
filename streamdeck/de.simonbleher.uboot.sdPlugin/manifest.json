@@ -1,0 +1,163 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "U-Boot",
+  "Version": "1.0.0.0",
+  "Author": "Simon Bleher",
+  "UUID": "de.simonbleher.uboot",
+  "Description": "Steuerung und Status für das U-Boot (Raspberry Pi) über SSH.",
+  "Icon": "imgs/plugin",
+  "Category": "U-Boot",
+  "CategoryIcon": "imgs/category",
+  "CodePath": "bin/plugin.js",
+  "PropertyInspectorPath": "ui/settings.html",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "UUID": "de.simonbleher.uboot.temp",
+      "Name": "Temperatur",
+      "Tooltip": "Live-CPU-Temperatur des Pi (mit Drossel-Warnung). Drücken = aktualisieren.",
+      "Icon": "imgs/actions/temp",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/temp",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.status",
+      "Name": "Status / Ping",
+      "Tooltip": "Zeigt ob der Pi und der Steuer-Server laufen. Drücken = SSH-Ping.",
+      "Icon": "imgs/actions/status",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/status",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.cam",
+      "Name": "Kamera an/aus",
+      "Tooltip": "Startet oder stoppt den Kamera-Dienst (mediamtx).",
+      "Icon": "imgs/actions/cam",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/cam",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.video",
+      "Name": "Video im Browser",
+      "Tooltip": "Öffnet den Kamera-Stream im Browser.",
+      "Icon": "imgs/actions/video",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/video",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.client",
+      "Name": "Client öffnen",
+      "Tooltip": "Startet die U-Boot-Steuerung (uboot_client.exe).",
+      "Icon": "imgs/actions/client",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/client",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.terminal",
+      "Name": "SSH-Terminal",
+      "Tooltip": "Öffnet ein SSH-Fenster zum Pi.",
+      "Icon": "imgs/actions/terminal",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/terminal",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.srvrestart",
+      "Name": "Server-Dienst neu starten",
+      "Tooltip": "Startet uboot.service neu (zweimal drücken).",
+      "Icon": "imgs/actions/srvrestart",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/srvrestart",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.reboot",
+      "Name": "Pi neu starten",
+      "Tooltip": "Startet den Pi neu (zweimal drücken).",
+      "Icon": "imgs/actions/reboot",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/reboot",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.simonbleher.uboot.shutdown",
+      "Name": "Pi herunterfahren",
+      "Tooltip": "Fährt den Pi herunter (zweimal drücken).",
+      "Icon": "imgs/actions/shutdown",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/shutdown",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

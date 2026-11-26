@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<style>
+	body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9pt; color: #d8d8d8; background: #2d2d2d; margin: 0; padding: 8px 12px; }
+	.row { display: flex; align-items: center; margin-bottom: 8px; }
+	label { width: 90px; flex: none; color: #9a9a9a; }
+	input { flex: 1; min-width: 0; background: #3d3d3d; color: #d8d8d8; border: 1px solid #555; border-radius: 3px; padding: 4px 6px; font: inherit; }
+	button { background: #3d3d3d; color: #d8d8d8; border: 1px solid #555; border-radius: 3px; padding: 4px 10px; font: inherit; cursor: pointer; }
+	.hint { color: #8a8a8a; margin: -4px 0 8px 90px; font-size: 8pt; }
+	#result { margin-left: 90px; font-size: 8pt; word-break: break-word; }
+	h4 { margin: 4px 0 8px; font-weight: 600; color: #bbb; }
+</style>
+</head>
+<body>
+	<h4>U-Boot (gilt für alle Tasten)</h4>
+	<div class="row"><label for="host">Host</label><input id="host" placeholder="auto" /></div>
+	<div class="hint">„auto“ probiert 192.168.1.20, uboot, uboot.local, 192.168.222.110</div>
+	<div class="row"><label for="user">SSH-Benutzer</label><input id="user" placeholder="simon" /></div>
+	<div class="row"><label for="interval">Abfrage (s)</label><input id="interval" type="number" min="2" max="120" placeholder="5" /></div>
+	<div class="row"><label for="clientPath">Client-Pfad</label><input id="clientPath" placeholder="…\dist\uboot_client\uboot_client.exe" /></div>
+	<div class="hint">SSH läuft per Schlüssel (kein Passwort). Reboot/Aus brauchen sudo ohne Passwort.</div>
+	<div class="row"><label></label><button id="test">Verbindung testen</button></div>
+	<div id="result"></div>
+<script>
+	const FIELDS = ["host", "user", "interval", "clientPath"];
+	let ws, uuid, actionUUID, settings = {};
+	function send(o) { ws && ws.readyState === 1 && ws.send(JSON.stringify(o)); }
+	function save() {
+		for (const f of FIELDS) settings[f] = document.getElementById(f).value.trim();
+		if (settings.interval) settings.interval = Number(settings.interval);
+		send({ event: "setGlobalSettings", context: uuid, payload: settings });
+	}
+	window.connectElgatoStreamDeckSocket = function (port, inUUID, registerEvent, info, actionInfo) {
+		uuid = inUUID;
+		try { actionUUID = JSON.parse(actionInfo).action; } catch (e) {}
+		ws = new WebSocket("ws://127.0.0.1:" + port);
+		ws.onopen = () => {
+			send({ event: registerEvent, uuid });
+			send({ event: "getGlobalSettings", context: uuid });
+		};
+		ws.onmessage = (m) => {
+			const d = JSON.parse(m.data);
+			if (d.event === "didReceiveGlobalSettings") {
+				settings = d.payload.settings || {};
+				for (const f of FIELDS) document.getElementById(f).value = settings[f] ?? "";
+			} else if (d.event === "sendToPropertyInspector" && d.payload && d.payload.testResult) {
+				document.getElementById("result").textContent = d.payload.testResult;
+			}
+		};
+	};
+	for (const f of FIELDS) document.getElementById(f).addEventListener("change", save);
+	document.getElementById("test").addEventListener("click", () => {
+		save();
+		document.getElementById("result").textContent = "teste …";
+		send({ event: "sendToPlugin", action: actionUUID, context: uuid, payload: { cmd: "test" } });
+	});
+</script>
+</body>
+</html>

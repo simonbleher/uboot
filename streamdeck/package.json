@@ -1,0 +1,24 @@
+{
+  "name": "uboot-streamdeck",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/plugin.js --bundle --platform=node --format=esm --target=node24 --outfile=de.simonbleher.uboot.sdPlugin/bin/plugin.js \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\"",
+    "icons": "python tools/make_icons.py",
+    "validate": "streamdeck validate de.simonbleher.uboot.sdPlugin",
+    "pack": "streamdeck pack de.simonbleher.uboot.sdPlugin --output release --force"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.6"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.5",
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

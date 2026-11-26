@@ -23,3 +23,9 @@ _autosave-*
 # Editor
 .vscode/
 .idea/
+
+# Stream-Deck-Plugin: Abhängigkeiten, Build, Logs, Pakete
+streamdeck/node_modules/
+streamdeck/de.simonbleher.uboot.sdPlugin/bin/plugin.js
+streamdeck/de.simonbleher.uboot.sdPlugin/logs/
+streamdeck/release/

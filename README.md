@@ -14,6 +14,7 @@ beiden Seiten.
 | `pi/`       | Raspberry Pi 5 | Steuer-Server, systemd-Units, MediaMTX-Config, Motortest |
 | `client/`   | Laptop (Windows/Linux) | GUI mit Video, Telemetrie, Gamepad; PyInstaller-Specs |
 | `tools/`    | Laptop | Telemetrie-Plots, Demo-Datenbank, Gamepad-Drift-Test |
+| `streamdeck/` | Laptop | Stream-Deck-Plugin: Status, Temperatur, Kamera, Client, Reboot/Aus ([Anleitung](streamdeck/README.md)) |
 | `hardware/` | KiCad | Schaltplan Power-Board |
 
 ## Pi einrichten
