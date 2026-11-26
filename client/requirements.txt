@@ -1,0 +1,8 @@
+aiortc
+httpx
+pillow
+pygame
+# optionaler RTSP-Fallback (braucht installiertes VLC):
+# python-vlc
+# exe bauen:
+# pyinstaller

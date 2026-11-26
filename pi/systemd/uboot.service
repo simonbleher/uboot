@@ -1,0 +1,18 @@
+# Pfade an den echten Stand auf dem Pi anpassen: `systemctl cat uboot`
+[Unit]
+Description=U-Boot Steuer- und Telemetrie-Server
+After=network-online.target mediamtx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=simon
+WorkingDirectory=/home/simon/uboot
+ExecStart=/usr/bin/python3 -u /home/simon/uboot/uboot_server.py
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

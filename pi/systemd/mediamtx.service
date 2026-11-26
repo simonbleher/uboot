@@ -1,0 +1,15 @@
+[Unit]
+Description=MediaMTX Kamera-Stream (WebRTC/RTSP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=simon
+WorkingDirectory=/home/simon/mediamtx
+ExecStart=/home/simon/mediamtx/mediamtx /home/simon/mediamtx/mediamtx.yml
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+# WebRTC: http://uboot:8889/cam  (WHEP: /cam/whep)   RTSP: rtsp://uboot:8554/cam
+paths:
+  cam:
+    source: rpiCamera

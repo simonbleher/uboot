@@ -1,0 +1,74 @@
+# U-Boot-Steuerung
+
+Ferngesteuertes Modell-U-Boot: Raspberry Pi 5 im Rumpf, Leitstand auf dem
+Laptop, Verbindung per LAN. Video über WebRTC, Steuerung per Tastatur oder
+Xbox-Controller, autonomes Tauchen auf Zieltiefe, Telemetrie-Logging auf
+beiden Seiten.
+
+![Telemetrie-Plot mit Leck-Event (Demo-Daten)](docs/plot_compare_leak.png)
+
+## Aufbau
+
+| Ordner      | Läuft auf | Inhalt |
+|-------------|-----------|--------|
+| `pi/`       | Raspberry Pi 5 | Steuer-Server, systemd-Units, MediaMTX-Config, Motortest |
+| `client/`   | Laptop (Windows/Linux) | GUI mit Video, Telemetrie, Gamepad; PyInstaller-Specs |
+| `tools/`    | Laptop | Telemetrie-Plots, Demo-Datenbank, Gamepad-Drift-Test |
+| `hardware/` | KiCad | Schaltplan Power-Board |
+
+## Pi einrichten
+
+```bash
+sudo apt install -y python3-lgpio python3-gpiozero
+pip install -r pi/requirements.txt --break-system-packages
+
+# MediaMTX (ARM64)
+wget https://github.com/bluenviron/mediamtx/releases/latest/download/mediamtx_linux_arm64.tar.gz
+mkdir -p ~/mediamtx && tar xzf mediamtx_linux_arm64.tar.gz -C ~/mediamtx
+cp pi/mediamtx.yml ~/mediamtx/
+
+# Code + Dienste
+rsync -av pi/ ~/uboot/
+sudo cp pi/systemd/*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now mediamtx uboot
+journalctl -u uboot -f
+```
+
+Motoren ohne Server testen: `pi/scripts/motor_test.sh`
+
+## Laptop
+
+```bash
+pip install -r client/requirements.txt
+python client/uboot_client.py
+```
+
+Als Windows-exe: `pyinstaller client/uboot_client.spec`
+(`uboot_client_debug.spec` mit Konsole für Tracebacks).
+
+| Taste        | Gamepad | Aktion |
+|--------------|---------|--------|
+| W/A/S/D      | L-Stick | fahren |
+| Q / E        |         | nur linker / rechter Motor |
+| ↑ / ↓ halten | RT / LT | Pumpe hoch / runter |
+| L / F        | X / Y   | Licht / Lüfter |
+| Enter        | A       | auftauchen (autonom) |
+| T            | LB      | auf eingegebene Tiefe tauchen |
+| K            | Start   | Tiefe neu kalibrieren |
+| Esc          | RB      | autonome Fahrt abbrechen |
+| Leertaste    | B       | NOTAUS |
+
+Jede manuelle Steuereingabe beendet eine laufende autonome Fahrt sofort.
+
+## Auswertung
+
+```bash
+pip install -r tools/requirements.txt
+python tools/plot_telemetry.py --db uboot_telemetry.db             # Sessions listen
+python tools/plot_telemetry.py 3 --db uboot_telemetry.db --compare # Server vs. Client
+```
+
+Demo-Daten: `python tools/gen_demo_db.py` → `uboot_telemetry_demo.db`.
+
+Hardware-Details, Protokoll und offene Punkte: [CLAUDE.md](CLAUDE.md).

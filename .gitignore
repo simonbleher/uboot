@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# PyInstaller
+build/
+dist/
+
+# Telemetrie-Datenbanken (lokale Messdaten)
+*.db
+*.db-wal
+*.db-shm
+
+# KiCad: lokale Einstellungen und Backups
+*.kicad_prl
+*-backups/
+.history/
+fp-info-cache
+_autosave-*
+
+# Editor
+.vscode/
+.idea/

@@ -1,0 +1,4 @@
+duckdb
+matplotlib
+pandas
+pygame
