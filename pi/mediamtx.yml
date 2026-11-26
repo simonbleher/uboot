@@ -1,4 +1,19 @@
 # WebRTC: http://uboot:8889/cam  (WHEP: /cam/whep)   RTSP: rtsp://uboot:8554/cam
+# Pi 5 ohne HW-H.264-Encoder: 720p/20 fps/2 Mbit ist der Kompromiss Qualität vs. Temperatur
+# (1080p -> >83 °C + Throttling, 720p30 ~84 °C).
+logLevel: info
+webrtcAdditionalHosts: [192.168.222.109]
+
 paths:
   cam:
     source: rpiCamera
+    rpiCameraWidth: 1280
+    rpiCameraHeight: 720
+    rpiCameraFPS: 20
+    rpiCameraBitrate: 2000000
+    rpiCameraIDRPeriod: 10
+    rpiCameraHardwareH264Profile: baseline
+    rpiCameraVFlip: true
+    rpiCameraHFlip: true
+    rpiCameraAfMode: auto
+    rpiCameraAfRange: macro

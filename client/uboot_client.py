@@ -56,6 +56,7 @@ import json
 import platform
 import queue
 import socket
+import sys
 import threading
 import time
 import tkinter as tk
@@ -96,7 +97,18 @@ except ImportError:
     HAS_PYGAME = False
 
 
-DEFAULT_HOST   = "192.168.222.109"
+# "auto" probiert HOST_CANDIDATES der Reihe nach durch (kurzer Timeout je
+# Host) und nimmt den ersten, der auf DEFAULT_PORT antwortet.
+#   192.168.1.20     Pi eth0, feste IP (Laptop per LAN-Kabel direkt dran,
+#                    Laptop-Adapter auf z.B. 192.168.1.10/24 stellen)
+#   uboot / .local   Hostname bzw. mDNS (WLAN oder LAN)
+#   192.168.222.110  Pi im Heim-WLAN
+#   169.254.19.143   Pi eth0 Link-Local (Laptop-LAN ohne IP-Konfig)
+AUTO_HOST       = "auto"
+HOST_CANDIDATES = ["192.168.1.20", "uboot", "uboot.local",
+                   "192.168.222.110", "169.254.19.143"]
+DEFAULT_HOST    = AUTO_HOST
+AUTO_TIMEOUT    = 1.5       # s Connect-Timeout pro Kandidat im Auto-Modus
 DEFAULT_PORT   = 8765
 RTSP_PORT      = 8554
 WEBRTC_PORT    = 8889
@@ -106,6 +118,9 @@ CONTROL_HZ     = 20
 JOY_DEADZONE   = 0.10
 TRIGGER_THRESH = 0.30      # ab wann LT/RT als "gedrückt" zählt
 RENDER_HZ      = 30        # Frame-Polling-Rate fürs Canvas
+# libswscale-Interpolation beim Skalieren auf Fenstergröße:
+# "BILINEAR" schnell, "BICUBIC" schärfer, "LANCZOS" am schärfsten/teuerste
+SCALE_INTERP   = "BICUBIC"
 
 
 # ================================================================ Video
@@ -125,10 +140,11 @@ class _WebRTCWorker:
     WHEP-Resource per DELETE abgemeldet, sonst hält MediaMTX den Stream.
     """
 
-    def __init__(self, url, frame_q, on_status):
+    def __init__(self, url, frame_q, on_status, target_size):
         self.url = url                  # http://host:8889/path/whep
         self.frame_q = frame_q
         self.on_status = on_status
+        self.target_size = target_size  # () -> (w, h) der Anzeigefläche
         self._thread = None
         self._loop = None
         self._pc = None
@@ -182,8 +198,9 @@ class _WebRTCWorker:
         self._pc = RTCPeerConnection(
             configuration=RTCConfiguration(iceServers=[])
         )
+        # Nur Video - die Kamera hat keinen Ton, ein Audio-Transceiver
+        # kostet nur ICE/DTLS-Overhead.
         self._pc.addTransceiver("video", direction="recvonly")
-        self._pc.addTransceiver("audio", direction="recvonly")
 
         @self._pc.on("track")
         def on_track(track):
@@ -236,8 +253,29 @@ class _WebRTCWorker:
                 frame = await track.recv()
             except Exception:
                 break
+            # aiortc puffert dekodierte Frames in einer UNBEGRENZTEN Queue.
+            # Kommt die Anzeige kurz nicht hinterher, wächst sie endlos ->
+            # Sekunden Verzögerung + RAM-Leck. Daher: Rückstau verwerfen und
+            # immer nur das neueste Frame anzeigen.
+            q = getattr(track, "_queue", None)
+            if q is not None:
+                while q.qsize() > 0:
+                    nxt = q.get_nowait()
+                    if nxt is None:          # Stream-Ende-Marker
+                        q.put_nowait(None)
+                        break
+                    frame = nxt
+            # Skalieren + YUV->RGB in EINEM Schritt per libswscale (C, im
+            # Worker-Thread) statt PIL-Resize im Tk-Thread. Zielgröße =
+            # aktuelle Canvas-Größe, Seitenverhältnis bleibt erhalten.
             try:
-                img = frame.to_ndarray(format="rgb24")
+                cw, ch = self.target_size()
+                ratio = min(cw / frame.width, ch / frame.height)
+                w = max(2, int(frame.width * ratio) & ~1)
+                h = max(2, int(frame.height * ratio) & ~1)
+                img = frame.reformat(width=w, height=h, format="rgb24",
+                                     interpolation=SCALE_INTERP
+                                     ).to_image()   # fertiges PIL-Bild
             except Exception:
                 continue
             # älteste Frame wegwerfen wenn Queue voll (Latenz statt Backpressure)
@@ -282,6 +320,9 @@ class WebRTCVideoPanel(ttk.Frame):
         self._frame_q = queue.Queue(maxsize=3)
         self._worker = None
         self._tkimg = None            # Referenz halten (sonst GC)
+        self._img_item = None         # Canvas-Item, wird wiederverwendet
+        self._resize_job = None
+        self._pending_size = (width, height)
         self._cw, self._ch = width, height
 
         self.canvas.bind("<Configure>",
@@ -289,12 +330,34 @@ class WebRTCVideoPanel(ttk.Frame):
         self._poll_id = self.after(int(1000 / RENDER_HZ), self._poll_frames)
 
     def _on_resize(self, w, h):
-        self._cw, self._ch = max(1, w), max(1, h)
+        # Entprellt: Beim Aufziehen/Maximieren feuert <Configure> viele Male.
+        # Würde jede Zwischengröße sofort an den Video-Thread gehen, legt
+        # Tk pro Frame ein neues Riesen-PhotoImage an -> Sekunden Ruckeln.
+        # Stattdessen erst 150 ms nach der letzten Größenänderung umstellen;
+        # bis dahin bleibt das alte Bild zentriert stehen.
+        self._pending_size = (max(1, w), max(1, h))
+        self._recenter()
+        if self._resize_job is not None:
+            try: self.after_cancel(self._resize_job)
+            except Exception: pass
+        self._resize_job = self.after(150, self._apply_resize)
+
+    def _apply_resize(self):
+        self._resize_job = None
+        self._cw, self._ch = self._pending_size
+        if self._img_item is not None:
+            self.canvas.coords(self._img_item, self._cw // 2, self._ch // 2)
+
+    def _recenter(self):
+        if self._img_item is not None:
+            w, h = self._pending_size
+            self.canvas.coords(self._img_item, w // 2, h // 2)
 
     def play(self, host):
         self.stop()
         url = f"http://{host}:{WEBRTC_PORT}/{CAM_PATH}/whep"
-        self._worker = _WebRTCWorker(url, self._frame_q, self.on_status)
+        self._worker = _WebRTCWorker(url, self._frame_q, self.on_status,
+                                     lambda: (self._cw, self._ch))
         self._worker.start()
 
     def stop(self):
@@ -306,25 +369,33 @@ class WebRTCVideoPanel(ttk.Frame):
             except queue.Empty: break
 
     def _poll_frames(self):
-        try:
-            img = self._frame_q.get_nowait()
-        except queue.Empty:
-            img = None
-        if img is not None and self._cw > 1 and self._ch > 1:
+        # Nur das NEUESTE Frame anzeigen, ältere verwerfen (Latenz).
+        img = None
+        while True:
             try:
-                pil = Image.fromarray(img, mode="RGB")
-                # Aspect-preserving resize - skaliert auch HOCH wenn Canvas
-                # größer als Quell-Frame ist. thumbnail() macht nur kleiner,
-                # daher manuell.
-                img_w, img_h = pil.size
-                ratio = min(self._cw / img_w, self._ch / img_h)
-                new_w = max(1, int(img_w * ratio))
-                new_h = max(1, int(img_h * ratio))
-                pil = pil.resize((new_w, new_h), Image.BILINEAR)
-                self._tkimg = ImageTk.PhotoImage(pil)
-                self.canvas.delete("all")
-                self.canvas.create_image(self._cw // 2, self._ch // 2,
-                                         image=self._tkimg)
+                img = self._frame_q.get_nowait()
+            except queue.Empty:
+                break
+        if img is not None:
+            try:
+                pil = img                    # schon skaliertes PIL-Bild
+                cx, cy = (self._pending_size[0] // 2,   # aktuelle Mitte,
+                          self._pending_size[1] // 2)   # auch beim Aufziehen
+                if self._tkimg is not None and \
+                        (self._tkimg.width(), self._tkimg.height()) == pil.size:
+                    # Gleiche Größe: Pixel in bestehendes PhotoImage kopieren,
+                    # kein neues Tk-Objekt, kein Canvas-Item neu anlegen.
+                    self._tkimg.paste(pil)
+                    self.canvas.coords(self._img_item, cx, cy)
+                else:
+                    self._tkimg = ImageTk.PhotoImage(pil)
+                    if self._img_item is None:
+                        self._img_item = self.canvas.create_image(
+                            cx, cy, image=self._tkimg)
+                    else:
+                        self.canvas.itemconfigure(self._img_item,
+                                                  image=self._tkimg)
+                        self.canvas.coords(self._img_item, cx, cy)
             except Exception as e:
                 print(f"[render] {e}")
         self._poll_id = self.after(int(1000 / RENDER_HZ), self._poll_frames)
@@ -405,21 +476,40 @@ class Connection:
         self.on_telemetry = on_telemetry
         self.on_status = on_status
 
-    def connect(self, host, port):
+    def connect(self, hosts, port, on_connected=None):
+        """hosts: ein Host-String oder eine Liste (wird der Reihe nach
+        probiert). on_connected(host) wird mit dem erfolgreichen Host
+        aufgerufen (aus dem Connect-Thread)."""
         self.disconnect()
+        if isinstance(hosts, str):
+            hosts = [hosts]
         threading.Thread(target=self._connect_thread,
-                         args=(host, port), daemon=True).start()
+                         args=(list(hosts), port, on_connected),
+                         daemon=True).start()
 
-    def _connect_thread(self, host, port):
+    def _connect_thread(self, hosts, port, on_connected):
+        timeout = AUTO_TIMEOUT if len(hosts) > 1 else 3.0
+        sock, host, last_err = None, None, None
+        for h in hosts:
+            try:
+                self.on_status(f"verbinde {h}:{port} ...")
+                s = socket.create_connection((h, port), timeout=timeout)
+                sock, host = s, h
+                break
+            except Exception as e:
+                last_err = e
+        if sock is None:
+            tried = ", ".join(hosts)
+            self.on_status(f"Fehler: kein Pi erreichbar ({tried}): {last_err}")
+            self.running = False
+            return
         try:
-            self.on_status(f"verbinde {host}:{port} ...")
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(3.0)
-            sock.connect((host, port))
             sock.settimeout(None)
             self.sock = sock
             self.running = True
             self.on_status(f"verbunden mit {host}:{port}")
+            if on_connected:
+                on_connected(host)
             threading.Thread(target=self._send_loop, daemon=True).start()
             self._recv_loop()
         except Exception as e:
@@ -684,8 +774,16 @@ class TelemetryLogger:
 
         try:
             while not self._stop.is_set():
-                timeout = max(0.0, self.flush_interval
-                              - (time.time() - last_flush))
+                # Ohne offene Daten normal blockierend warten. Vorher lief
+                # der Timeout bei leerem Batch auf 0 -> get() kehrte sofort
+                # zurück -> Endlosschleife mit 100 % CPU, die über den GIL
+                # die ganze Oberfläche ausgebremst hat (v.a. ohne Verbindung).
+                if batch:
+                    timeout = max(0.01, self.flush_interval
+                                  - (time.time() - last_flush))
+                else:
+                    timeout = self.flush_interval
+                    last_flush = time.time()
                 try:
                     msg = self._queue.get(timeout=timeout)
                 except queue.Empty:
@@ -849,9 +947,12 @@ class App(tk.Tk):
         # Top-Leiste: Verbindung
         top = ttk.Frame(self); top.pack(fill="x", padx=8, pady=6)
         ttk.Label(top, text="Pi-IP:").pack(side="left")
-        self.host_var = tk.StringVar(value=DEFAULT_HOST)
-        ttk.Entry(top, textvariable=self.host_var, width=16
-                  ).pack(side="left", padx=4)
+        start_host = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_HOST
+        self.host_var = tk.StringVar(value=start_host)
+        self.active_host = None     # tatsächlich verbundener Host
+        ttk.Combobox(top, textvariable=self.host_var, width=16,
+                     values=[AUTO_HOST] + HOST_CANDIDATES
+                     ).pack(side="left", padx=4)
         ttk.Label(top, text="Port:").pack(side="left")
         self.port_var = tk.StringVar(value=str(DEFAULT_PORT))
         ttk.Entry(top, textvariable=self.port_var, width=6
@@ -1012,7 +1113,10 @@ class App(tk.Tk):
         estop.pack(fill="x", padx=8, pady=8)
 
     def _open_browser(self):
-        webbrowser.open(f"http://{self.host_var.get()}:{WEBRTC_PORT}/{CAM_PATH}")
+        host = self.active_host or self.host_var.get()
+        if host.lower() == AUTO_HOST:
+            host = HOST_CANDIDATES[0]
+        webbrowser.open(f"http://{host}:{WEBRTC_PORT}/{CAM_PATH}")
 
     # ---- Key-Bindings ----
     def _bind_keys(self):
@@ -1055,11 +1159,20 @@ class App(tk.Tk):
         except ValueError:
             self._on_status("ungültiger Port")
             return
-        self.conn.connect(host, port)
+        host = host.strip()
+        hosts = HOST_CANDIDATES if host.lower() in ("", AUTO_HOST) else [host]
         if self.video:
-            self.video.play(host)
+            self.video.stop()
+        self.conn.connect(hosts, port, on_connected=self._on_connected)
+
+    def _on_connected(self, host):
+        # Läuft im Connect-Thread -> Video-Start in den UI-Thread schieben.
+        self.active_host = host
+        if self.video:
+            self._post_to_ui(self.video.play, host)
 
     def _do_disconnect(self):
+        self.active_host = None
         self.conn.disconnect()
         if self.video:
             self.video.stop()

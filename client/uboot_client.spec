@@ -9,7 +9,7 @@
 # regelmaessig Virenscanner-Fehlalarme ausloest.
 
 a = Analysis(
-    ['uboot_client.py'],
+    ['uboot_client_v2.py'],  # Hauptversion = neue Oberfläche (v2)
     pathex=[],
     binaries=[],
     datas=[],
@@ -17,7 +17,15 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=[
+        # Nicht benoetigt, wird aber aus der globalen Python-Umgebung
+        # mitgezogen (ueber optionale Imports) -> +60 MB.
+        'IPython', 'jedi', 'parso', 'matplotlib', 'pandas', 'scipy',
+        'pytest', '_pytest', 'ipykernel', 'jupyter_client', 'jupyter_core',
+        'zmq', 'tornado', 'nbformat', 'trio', 'prompt_toolkit',
+        'jsonschema', 'markdown_it', 'rich', 'duckdb', 'traitlets',
+        'pygments', 'click', 'requests', 'setuptools', 'pkg_resources',
+    ],
     noarchive=False,
     optimize=0,
 )

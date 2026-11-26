@@ -7,12 +7,17 @@ Projektsprache Deutsch (Kommentare, UI, Commit-Messages).
 ## Aufbau
 
 ```
-pi/uboot_server.py        Server auf dem Pi (Host "uboot", 192.168.222.109, User simon)
+pi/uboot_server.py        Server auf dem Pi (Host "uboot", WLAN 192.168.222.110,
+                          LAN eth0 fest 192.168.1.20/24 + Link-Local, User simon)
 pi/systemd/*.service      systemd-Units (uboot, mediamtx) – Pfade vor Deploy mit
                           `systemctl cat uboot` auf dem Pi abgleichen
 pi/mediamtx.yml           Kamera-Streaming
 pi/scripts/motor_test.sh  Motor-Hardwaretest direkt auf dem Pi
-client/uboot_client.py    Tkinter-GUI (Windows + Linux), *.spec = PyInstaller
+client/uboot_client.py    Netzwerk, Video (WebRTC), Gamepad, Logger + alte Tk-GUI
+client/uboot_client_v2.py Neue Oberfläche (erbt App aus uboot_client.py) = Hauptversion;
+                          uboot_client.spec baut daraus dist/uboot_client/
+tools/hw_test.py          Hardware-Test über das Protokoll (telemetrie|licht|motoren|pumpen|notaus)
+tools/pi_temp_live.py     Live-Temperatur des Pi im Browser (localhost:8077, per SSH)
 tools/plot_telemetry.py   Graphen aus der Telemetrie-DB (DuckDB + matplotlib)
 tools/gen_demo_db.py      realistische Test-DB erzeugen
 tools/joystick_drift.py   Gamepad-Drift messen, Deadzones vorschlagen
@@ -133,6 +138,18 @@ Signal-GND der H-Brücken direkt und kurz mit Pi-GND verbinden.
 15. Linux-Client testen, Trigger-Achsen in `Gamepad.get_triggers()` prüfen.
 
 ## Bekannte Fallen
+
+- Client-Host "auto" probiert 192.168.1.20, uboot, uboot.local, 192.168.222.110,
+  169.254.19.143 (Pi-eth0-Link-Local) der Reihe nach.
+- Video-Pfad: aiortc puffert dekodierte Frames UNBEGRENZT → im Client immer
+  Rückstau verwerfen (nur neuestes Frame), sonst Sekunden Lag + RAM-Leck.
+  Skalierung per `frame.reformat()` (libswscale) im Video-Thread, Tk-Bild per
+  `PhotoImage.paste()` wiederverwenden, Resize entprellt (150 ms).
+- `TelemetryLogger._run`: bei leerem Batch Timeout NICHT auf 0 laufen lassen
+  (war Busy-Loop mit 100 % CPU, im Client behoben, im Server noch offen).
+- Pi 5 hat keinen HW-H.264-Encoder, Raspbian ist 32-bit (armhf) → Kamera
+  kodiert in Software (OpenH264). `dtoverlay=w1-gpio` ist aktiv ohne echten
+  Sensor und kostet ~70 % eines Kerns (prüfen, ob abschaltbar).
 
 - **Tkinter ist nicht thread-safe.** Aus Background-Threads nie `after()`
   oder Widgets anfassen, nur `App._post_to_ui()` (Queue im Mainloop). Sonst auf
