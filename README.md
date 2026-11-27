@@ -86,3 +86,11 @@ python tools/plot_telemetry.py 3 --db uboot_telemetry.db --compare # Server vs. 
 Demo-Daten: `python tools/gen_demo_db.py` → `uboot_telemetry_demo.db`.
 
 Hardware-Details, Protokoll und offene Punkte: [CLAUDE.md](CLAUDE.md).
+
+## Lizenz
+
+Eigener Code: [MIT](LICENSE). Die gebauten Programme enthalten Fremdsoftware
+(u. a. FFmpeg mit x264/x265 unter GPL/LGPL, pygame unter LGPL), siehe
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Lokale Builds:
+nach `pyinstaller uboot_client.spec` noch `python collect_licenses.py dist/uboot_client`
+in `client/` ausführen.

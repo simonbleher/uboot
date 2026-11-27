@@ -19,6 +19,8 @@ client/uboot_client_v2.py Neue Oberfläche (erbt App aus uboot_client.py) = Haup
 client/start_linux.sh     Linux-Start (legt .venv an); Linux-Weichen im Code
                           per `IS_WINDOWS`, Windows-Verhalten unverändert
 .github/workflows/release-client.yml  baut Windows-zip + Linux-tar.gz → Release
+client/collect_licenses.py Lizenzhinweise nach dist/uboot_client/licenses/ (läuft im Release-Workflow)
+licenses/                 GPL/LGPL-Volltexte für die Builds; THIRD_PARTY_NOTICES.md = Übersicht
 tools/hw_test.py          Hardware-Test über das Protokoll (telemetrie|licht|motoren|pumpen|notaus)
 tools/pi_temp_live.py     Live-Temperatur des Pi im Browser (localhost:8077, per SSH)
 tools/plot_telemetry.py   Graphen aus der Telemetrie-DB (DuckDB + matplotlib)

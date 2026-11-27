@@ -29,3 +29,6 @@ streamdeck/node_modules/
 streamdeck/de.simonbleher.uboot.sdPlugin/bin/plugin.js
 streamdeck/de.simonbleher.uboot.sdPlugin/logs/
 streamdeck/release/
+# beim Build erzeugt (npm run build -> tools/notices.mjs)
+streamdeck/de.simonbleher.uboot.sdPlugin/THIRD_PARTY_NOTICES.txt
+streamdeck/de.simonbleher.uboot.sdPlugin/LICENSE

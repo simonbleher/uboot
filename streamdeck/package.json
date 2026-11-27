@@ -4,14 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "esbuild src/plugin.js --bundle --platform=node --format=esm --target=node24 --outfile=de.simonbleher.uboot.sdPlugin/bin/plugin.js \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\"",
+    "build": "esbuild src/plugin.js --bundle --platform=node --format=esm --target=node24 --outfile=de.simonbleher.uboot.sdPlugin/bin/plugin.js \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" && node tools/notices.mjs",
     "icons": "python tools/make_icons.py",
     "validate": "streamdeck validate de.simonbleher.uboot.sdPlugin",
-    "pack": "streamdeck pack de.simonbleher.uboot.sdPlugin --output release --force"
+    "pack": "streamdeck pack de.simonbleher.uboot.sdPlugin --output release --force",
+    "notices": "node tools/notices.mjs"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Simon Bleher",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@elgato/streamdeck": "^3.0.6"
