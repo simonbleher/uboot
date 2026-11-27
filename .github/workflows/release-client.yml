@@ -1,15 +1,18 @@
 # Baut den Client (client/uboot_client.spec, unverändert) für Windows und
 # Linux und hängt beide an ein GitHub-Release.
 #
-# Start: Actions -> "Client-Release" -> Run workflow (Tag angeben, z. B. v1.0.0)
-#        oder einen Tag v* pushen.
+# Start: Actions -> "Client-Release" -> Run workflow (Tag angeben, z. B.
+#        client-v1.0.0) oder einen Tag v* pushen.
+#
+# Ohne Actions-Artifacts (Speicherkontingent): Die Build-Jobs laden direkt
+# in ein Entwurfs-Release hoch, das am Ende veröffentlicht wird.
 name: Client-Release
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release-Tag (z. B. v1.0.0)"
+        description: "Release-Tag (z. B. client-v1.0.0)"
         required: true
   push:
     tags: ["v*"]
@@ -19,9 +22,33 @@ permissions:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
 
 jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Entwurfs-Release anlegen
+        run: |
+          cat > notes.md <<'NOTES'
+          **Windows:** `uboot_client-windows.zip` entpacken, `uboot_client\uboot_client.exe` starten.
+
+          **Linux (x86_64):**
+          ```bash
+          tar xzf uboot_client-linux-x86_64.tar.gz
+          ./uboot_client/uboot_client          # optional: Host als Argument
+          ```
+
+          Die Telemetrie-DB `uboot_telemetry.db` landet jeweils im Arbeitsverzeichnis.
+          NOTES
+          gh release create "$TAG" --draft \
+            --target "${{ github.sha }}" \
+            --title "U-Boot-Client $TAG" \
+            --notes-file notes.md
+
   build:
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -52,36 +79,14 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: client/dist
         run: tar czf ${{ matrix.asset }} uboot_client
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.asset }}
-          path: client/dist/${{ matrix.asset }}
+      - name: Ans Release hängen
+        working-directory: client/dist
+        shell: bash
+        run: gh release upload "$TAG" "${{ matrix.asset }}" --clobber
 
-  release:
+  publish:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: assets
-          merge-multiple: true
-      - name: Release anlegen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cat > notes.md <<'NOTES'
-          **Windows:** `uboot_client-windows.zip` entpacken, `uboot_client\uboot_client.exe` starten.
-
-          **Linux (x86_64):**
-          ```bash
-          tar xzf uboot_client-linux-x86_64.tar.gz
-          ./uboot_client/uboot_client          # optional: Host als Argument
-          ```
-
-          Die Telemetrie-DB `uboot_telemetry.db` landet jeweils im Arbeitsverzeichnis.
-          NOTES
-          gh release create "$TAG" assets/* \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "U-Boot-Client $TAG" \
-            --notes-file notes.md
+      - name: Release veröffentlichen
+        run: gh release edit "$TAG" --draft=false
