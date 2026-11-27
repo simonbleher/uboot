@@ -48,6 +48,19 @@ python client/uboot_client.py
 Als Windows-exe: `pyinstaller client/uboot_client.spec`
 (`uboot_client_debug.spec` mit Konsole für Tracebacks).
 
+**Linux** (getestet mit Ubuntu 24.04, Python 3.12):
+
+```bash
+sudo apt install python3-venv python3-tk   # einmalig
+client/start_linux.sh                      # legt beim 1. Start client/.venv an
+client/start_linux.sh 192.168.1.20         # optional fester Host
+```
+
+Strg+C im Terminal beendet den Client sauber. Fertige Builds für Windows
+und Linux baut der Workflow *Client-Release* (Actions → Run workflow, Tag
+angeben) und hängt sie an ein GitHub-Release; dieselbe
+`uboot_client.spec` funktioniert auch unter Linux.
+
 | Taste        | Gamepad | Aktion |
 |--------------|---------|--------|
 | W/A/S/D      | L-Stick | fahren |

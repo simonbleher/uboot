@@ -44,6 +44,26 @@ C = {
 FONT = "Segoe UI"
 MONO = "Cascadia Mono"
 
+# Linux: Segoe UI / Cascadia gibt es dort meist nicht -> beim Start eine
+# vorhandene Schrift wählen (Windows bleibt unverändert).
+FONT_FALLBACK = ["Segoe UI", "Inter", "Noto Sans", "Cantarell", "Ubuntu",
+                 "DejaVu Sans", "Liberation Sans"]
+MONO_FALLBACK = ["Cascadia Mono", "JetBrains Mono", "Noto Sans Mono",
+                 "Ubuntu Mono", "DejaVu Sans Mono", "Liberation Mono"]
+
+
+def _pick_fonts(root):
+    global FONT, MONO
+    if uc.IS_WINDOWS:
+        return
+    try:
+        from tkinter import font as tkfont
+        have = set(tkfont.families(root))
+    except tk.TclError:
+        return
+    FONT = next((f for f in FONT_FALLBACK if f in have), "TkDefaultFont")
+    MONO = next((f for f in MONO_FALLBACK if f in have), "TkFixedFont")
+
 SIDEBAR_W = 330          # bei 96 dpi, wird mit DPI skaliert
 
 
@@ -177,6 +197,7 @@ class AppV2(uc.App):
     # -------- Fenster / Skalierung
     def _fit_to_screen(self, want_w, want_h):
         super()._fit_to_screen(1440, 880)
+        _pick_fonts(self)
         try:
             self.ui_scale = self.winfo_fpixels("1i") / 96.0
         except tk.TclError:
