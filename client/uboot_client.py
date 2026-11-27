@@ -53,6 +53,7 @@ Steuerung Xbox-Controller (SDL2-Mapping):
 import asyncio
 import ctypes
 import json
+import os
 import platform
 import queue
 import socket
@@ -90,6 +91,10 @@ except (ImportError, OSError) as e:
     HAS_VLC = False
 
 # Gamepad
+if platform.system() != "Windows":
+    # pygame.init() öffnet sonst auch das Audio-Gerät (ALSA/Pulse) - unnötig
+    # und auf Linux ohne Soundkarte nur Fehlermeldungen.
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 try:
     import pygame
     HAS_PYGAME = True
@@ -117,6 +122,8 @@ CAM_PATH       = "cam"
 CONTROL_HZ     = 20
 JOY_DEADZONE   = 0.10
 TRIGGER_THRESH = 0.30      # ab wann LT/RT als "gedrückt" zählt
+IS_WINDOWS     = platform.system() == "Windows"
+KEY_RELEASE_DEBOUNCE_MS = 40   # nur Linux/X11: Auto-Repeat-Filter
 RENDER_HZ      = 30        # Frame-Polling-Rate fürs Canvas
 # libswscale-Interpolation beim Skalieren auf Fenstergröße:
 # "BILINEAR" schnell, "BICUBIC" schärfer, "LANCZOS" am schärfsten/teuerste
@@ -863,6 +870,8 @@ class App(tk.Tk):
         self.pump_state = {"up": False, "down": False}
         self.autonomous = False
         self.keys = set()
+        self._key_release_jobs = {}     # nur Linux: verzögerte KeyRelease
+        self._closing = False
 
         # UI-Queue für Updates aus Background-Threads.
         # Tkinter ist single-threaded; self.after() aus anderen Threads
@@ -892,6 +901,8 @@ class App(tk.Tk):
         self.after(int(1000 / CONTROL_HZ), self._control_tick)
         self.after(50, self._poll_ui_queue)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        if not IS_WINDOWS:
+            self._install_signal_handlers()
 
     def _fit_to_screen(self, want_w, want_h):
         """Fenster an echte DPI und Bildschirmgroesse anpassen.
@@ -1143,13 +1154,52 @@ class App(tk.Tk):
     def _on_key_press(self, e):
         if self._entry_has_focus():
             return
-        self.keys.add(e.keysym.lower())
+        k = e.keysym.lower()
+        if not IS_WINDOWS:
+            # Linux/X11: Auto-Repeat-Release dieser Taste verwerfen
+            pending = self._key_release_jobs.pop(k, None)
+            if pending is not None:
+                self.after_cancel(pending)
+        self.keys.add(k)
 
     def _on_key_release(self, e):
         if self._entry_has_focus():
             self.keys.clear()
             return
-        self.keys.discard(e.keysym.lower())
+        k = e.keysym.lower()
+        if IS_WINDOWS:
+            self.keys.discard(k)
+            return
+        # Linux/X11 schickt bei gehaltener Taste dauernd Release+Press-Paare
+        # (Auto-Repeat). Release daher kurz verzögern; kommt sofort wieder
+        # ein Press, war es nur Repeat und die Taste bleibt gedrückt.
+        old_job = self._key_release_jobs.pop(k, None)
+        if old_job is not None:
+            self.after_cancel(old_job)
+        self._key_release_jobs[k] = self.after(
+            KEY_RELEASE_DEBOUNCE_MS, self._key_released_late, k)
+
+    def _key_released_late(self, k):
+        self._key_release_jobs.pop(k, None)
+        self.keys.discard(k)
+
+    def _install_signal_handlers(self):
+        """Linux: Strg+C / kill im Terminal beendet den Client sauber.
+
+        SDL (pygame) fängt SIGINT/SIGTERM sonst selbst ab und das Fenster
+        bliebe offen. Der Handler läuft im Main-Thread, sobald Python-Code
+        dran ist (spätestens im 50-ms-Poll der UI-Queue).
+        """
+        import signal
+
+        def handler(signum, frame):
+            if not self._closing:
+                self._post_to_ui(self._on_close)
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                signal.signal(sig, handler)
+            except (ValueError, OSError):
+                pass
 
     # ---- callbacks ----
     def _do_connect(self):
@@ -1324,6 +1374,9 @@ class App(tk.Tk):
             self._calibrate()
 
     def _on_close(self):
+        if self._closing:
+            return
+        self._closing = True
         self.conn.send({"cmd": "drive", "left": 0, "right": 0})
         time.sleep(0.1)
         self.conn.disconnect()

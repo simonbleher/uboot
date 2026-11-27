@@ -16,6 +16,9 @@ pi/scripts/motor_test.sh  Motor-Hardwaretest direkt auf dem Pi
 client/uboot_client.py    Netzwerk, Video (WebRTC), Gamepad, Logger + alte Tk-GUI
 client/uboot_client_v2.py Neue Oberfläche (erbt App aus uboot_client.py) = Hauptversion;
                           uboot_client.spec baut daraus dist/uboot_client/
+client/start_linux.sh     Linux-Start (legt .venv an); Linux-Weichen im Code
+                          per `IS_WINDOWS`, Windows-Verhalten unverändert
+.github/workflows/release-client.yml  baut Windows-zip + Linux-tar.gz → Release
 tools/hw_test.py          Hardware-Test über das Protokoll (telemetrie|licht|motoren|pumpen|notaus)
 tools/pi_temp_live.py     Live-Temperatur des Pi im Browser (localhost:8077, per SSH)
 tools/plot_telemetry.py   Graphen aus der Telemetrie-DB (DuckDB + matplotlib)
@@ -137,7 +140,8 @@ Signal-GND der H-Brücken direkt und kurz mit Pi-GND verbinden.
 13. Entscheidung offen: bei Verbindungsverlust automatisch auftauchen?
 14. Tests ohne Hardware: gpiozero `MockFactory`, Fake-ADS1115 → Watchdog,
     Pumpen-Mutex, Override, Richtungswechsel, Notaus testbar machen.
-15. Linux-Client testen, Trigger-Achsen in `Gamepad.get_triggers()` prüfen.
+15. Linux-Client: läuft (Xvfb/Ubuntu getestet), Trigger-Achsen in
+    `Gamepad.get_triggers()` mit echtem Controller prüfen.
 
 ## Bekannte Fallen
 
@@ -156,6 +160,9 @@ Signal-GND der H-Brücken direkt und kurz mit Pi-GND verbinden.
 - **Tkinter ist nicht thread-safe.** Aus Background-Threads nie `after()`
   oder Widgets anfassen, nur `App._post_to_ui()` (Queue im Mainloop). Sonst auf
   Windows `Fatal Python error: PyEval_RestoreThread`.
+- Linux/X11 schickt bei gehaltener Taste Release+Press-Paare (Auto-Repeat)
+  → `_on_key_release` verzögert dort um 40 ms. SDL fängt SIGINT/SIGTERM ab
+  → eigener Signal-Handler ruft `_on_close`.
 - DuckDB: Unix-Zeit mit `to_timestamp(ts)`, nicht SQLite-`datetime()`.
 
 ## Deploy auf den Pi
