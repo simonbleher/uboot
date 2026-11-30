@@ -42,6 +42,7 @@ nur ein zweiter Druck innerhalb von 4 Sekunden führt sie aus.
 ```
 npm install
 npm run build      # bundelt src/ nach de.simonbleher.uboot.sdPlugin/bin/plugin.js
+                   # + THIRD_PARTY_NOTICES.txt und LICENSE ins .sdPlugin
 npm run validate
 npm run pack       # erzeugt release/de.simonbleher.uboot.streamDeckPlugin
 npx streamdeck restart de.simonbleher.uboot

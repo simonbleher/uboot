@@ -41,6 +41,8 @@ jobs:
           ```
 
           Die Telemetrie-DB `uboot_telemetry.db` landet jeweils im Arbeitsverzeichnis.
+
+          Lizenzen: eigener Code MIT, Fremdkomponenten (u. a. FFmpeg/x264/x265 unter GPL/LGPL) siehe `uboot_client/licenses/` und `THIRD_PARTY_NOTICES.md`.
           NOTES
           gh release create "$TAG" --draft \
             --target "${{ github.sha }}" \
@@ -71,6 +73,9 @@ jobs:
       - name: PyInstaller
         working-directory: client
         run: pyinstaller --noconfirm uboot_client.spec
+      - name: Lizenzhinweise beilegen
+        working-directory: client
+        run: python collect_licenses.py dist/uboot_client
       - name: Packen (Windows)
         if: runner.os == 'Windows'
         working-directory: client/dist
