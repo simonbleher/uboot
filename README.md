@@ -3,7 +3,18 @@
 Ferngesteuertes Modell-U-Boot: Raspberry Pi 5 im Rumpf, Leitstand auf dem
 Laptop, Verbindung per LAN. Video über WebRTC, Steuerung per Tastatur oder
 Xbox-Controller, autonomes Tauchen auf Zieltiefe, Telemetrie-Logging auf
-beiden Seiten.
+beiden Seiten. Entstanden als Schulprojekt; eine Simulation der Tiefenregelung
+läuft auf [simon-bleher.de](https://simon-bleher.de/#uboot).
+
+**Auf einen Blick**
+
+- Steuer-Server in Python auf dem Pi, Protokoll: ein JSON-Objekt pro Zeile über TCP
+- Tiefenregelung auf ±5 cm, autonomes Auf- und Abtauchen mit 60 s Timeout
+- Sicherheit: Watchdog (1 s), Notaus, Leckerkennung mit automatischem Auftauchen,
+  jeder Handeingriff bricht die Autonomie ab
+- Telemetrie mit 5 Hz, auf Boot und Laptop in SQLite protokolliert, Auswertung mit DuckDB
+- Leitstand für Windows und Linux, Builds per GitHub Actions; dazu ein Stream-Deck-Plugin
+- Power-Board als KiCad-Schaltplan
 
 ![Telemetrie-Plot mit Leck-Event (Demo-Daten)](docs/plot_compare_leak.png)
 
@@ -85,7 +96,7 @@ python tools/plot_telemetry.py 3 --db uboot_telemetry.db --compare # Server vs. 
 
 Demo-Daten: `python tools/gen_demo_db.py` → `uboot_telemetry_demo.db`.
 
-Hardware-Details, Protokoll und offene Punkte: [CLAUDE.md](CLAUDE.md).
+Hardware, Protokoll und Sicherheitslogik: [docs/TECHNIK.md](docs/TECHNIK.md).
 
 ## Lizenz
 
